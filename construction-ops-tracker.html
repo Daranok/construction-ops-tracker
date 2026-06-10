@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Construction Ops Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f1117;--s1:#181c27;--s2:#1e2333;--s3:#242840;--bdr:#2a3044;
+  --amber:#f5a623;--amberBg:rgba(245,166,35,.1);
+  --green:#27c87a;--greenBg:rgba(39,200,122,.12);
+  --yel:#f5c842;--yelBg:rgba(245,200,66,.1);
+  --red:#e05252;--redBg:rgba(224,82,82,.12);
+  --blue:#4e9ef5;--blueBg:rgba(78,158,245,.12);
+  --purple:#b48cff;--purpleBg:rgba(180,140,255,.1);
+  --txt:#e8ecf4;--muted:#7a8299;--dim:#4a5168;
+  --mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',system-ui,sans-serif;
+}
+body{background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:14px;min-height:100vh}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--s1)}
+::-webkit-scrollbar-thumb{background:var(--bdr);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--amber)}
+
+/* Header */
+#hdr{background:var(--s1);border-bottom:2px solid var(--amber);padding:0 28px;position:sticky;top:0;z-index:10}
+.hdr-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:13px 0}
+.brand{display:flex;align-items:center;gap:11px}
+.brand-icon{width:38px;height:38px;background:var(--amber);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.brand-co{font-size:10px;font-weight:700;color:var(--amber);text-transform:uppercase;letter-spacing:.15em}
+.brand-name{font-size:17px;font-weight:700}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{background:transparent;color:var(--muted);border:1px solid var(--bdr);padding:5px 14px;border-radius:5px;font-family:var(--sans);font-weight:600;font-size:13px;cursor:pointer;transition:all .15s}
+.tab:hover{border-color:var(--amber);color:var(--amber)}
+.tab.on{background:var(--amber);color:#0f1117;border-color:var(--amber)}
+
+/* Week bar */
+.wkbar{border-top:1px solid var(--bdr);padding:9px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wk-nav{background:var(--s2);border:1px solid var(--bdr);color:var(--muted);width:28px;height:28px;border-radius:4px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0}
+.wk-nav:hover{border-color:var(--amber);color:var(--amber)}
+.wk-label{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--amber);white-space:nowrap}
+.wk-sub{font-size:11px;color:var(--muted);margin-left:2px}
+.wk-inp{background:var(--s2);border:1px solid var(--bdr);color:var(--txt);padding:4px 8px;border-radius:4px;font-family:var(--sans);font-size:12px;cursor:pointer;outline:none;color-scheme:dark}
+.wk-inp:focus{border-color:var(--amber)}
+.wk-sep{flex:1}
+.wk-count{font-size:12px;color:var(--muted)}
+
+/* Main */
+#main{padding:20px 28px;min-height:calc(100vh - 88px)}
+.loading{display:flex;align-items:center;justify-content:center;height:280px;color:var(--muted);gap:10px}
+
+/* Controls */
+.ctrlbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.ci{background:var(--s1);border:1px solid var(--bdr);color:var(--txt);padding:7px 12px;border-radius:5px;font-family:var(--sans);font-size:13px;outline:none;transition:border-color .15s}
+.ci:focus{border-color:var(--amber)}
+.cs{background:var(--s1);border:1px solid var(--bdr);color:var(--txt);padding:7px 12px;border-radius:5px;font-family:var(--sans);font-size:13px;cursor:pointer}
+.cs option{background:var(--s2)}
+.sp{flex:1}.cnt{font-size:12px;color:var(--muted)}
+
+/* Buttons */
+.btn{border:none;border-radius:5px;font-family:var(--sans);font-weight:600;cursor:pointer;transition:opacity .15s;white-space:nowrap}
+.btn:hover{opacity:.82}
+.bp{background:var(--amber);color:#0f1117;padding:7px 16px;font-size:13px}
+.bg{background:transparent;color:var(--muted);border:1px solid var(--bdr);padding:7px 13px;font-size:13px}
+.bg:hover{border-color:var(--amber);color:var(--amber);opacity:1}
+.bf{background:var(--s3);color:var(--txt);border:1px solid var(--bdr);padding:5px 11px;font-size:12px}
+.bd{background:var(--redBg);color:var(--red);border:1px solid rgba(224,82,82,.25);padding:5px 11px;font-size:12px}
+
+/* Table */
+.twrap{overflow-x:auto;border-radius:8px;border:1px solid var(--bdr)}
+table{width:100%;border-collapse:collapse;background:var(--s1)}
+thead th{padding:9px 11px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--bg);border-bottom:1px solid var(--bdr);text-align:left;white-space:nowrap;position:relative;user-select:none;overflow:hidden}
+tbody tr{border-bottom:1px solid var(--bdr);transition:background .1s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--s2)}
+tbody td{padding:9px 11px;vertical-align:top}
+/* Resize handle */
+.rh{position:absolute;right:0;top:0;bottom:0;width:5px;cursor:col-resize;z-index:3;transition:background .15s}
+.rh:hover{background:var(--amber);opacity:.7}
+.rh.dragging{background:var(--amber);opacity:1}
+body.col-resizing{cursor:col-resize;user-select:none}
+
+/* Tags */
+.tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;white-space:nowrap}
+.t-res{background:var(--blueBg);color:var(--blue)}
+.t-int{background:var(--amberBg);color:var(--amber)}
+.t-unt{background:var(--purpleBg);color:var(--purple)}
+.t-l{background:var(--blueBg);color:var(--blue)}
+.t-m{background:var(--yelBg);color:var(--yel)}
+.t-h{background:var(--amberBg);color:var(--amber)}
+.t-fr{background:var(--redBg);color:var(--red)}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.ch-h{background:var(--greenBg);color:var(--green);border:1px solid rgba(39,200,122,.25)}
+.ch-c{background:var(--yelBg);color:var(--yel);border:1px solid rgba(245,200,66,.25)}
+.ch-x{background:var(--redBg);color:var(--red);border:1px solid rgba(224,82,82,.25)}
+.ch-u{background:var(--s2);color:var(--muted);border:1px solid var(--bdr)}
+
+/* Score pills */
+.spill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;font-family:var(--mono);white-space:nowrap}
+.spill-sm{font-size:10px;padding:1px 7px}
+
+/* Inline edit - est hours */
+.esth-set{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;background:rgba(245,200,66,.1);border:1px dashed rgba(245,200,66,.4);border-radius:4px;font-size:11px;color:var(--yel);font-weight:600;cursor:pointer}
+.esth-val{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--yel);cursor:pointer}
+.ie-wrap{display:flex;align-items:center;gap:5px}
+.ie-inp{background:var(--s2);border:1px solid var(--amber);color:var(--txt);padding:4px 8px;border-radius:4px;font-family:var(--mono);font-size:12px;outline:none}
+.ie-inp-sm{width:58px}
+.ie-ok{background:var(--green);border:none;color:#0f1117;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer}
+
+/* Inline edit - rating */
+.ie-rat{background:var(--s2);border:1px solid var(--amber);color:var(--txt);padding:3px 6px;border-radius:4px;font-family:var(--sans);font-size:11px;font-weight:600;cursor:pointer;outline:none}
+.ie-rat option{background:var(--s2)}
+
+/* KPI grid */
+.kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:11px;margin-bottom:18px}
+.kcard{background:var(--s1);border:1px solid var(--bdr);border-radius:8px;padding:14px 16px;position:relative;overflow:hidden}
+.kcard::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--kc,var(--amber))}
+.kl{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:7px}
+.kv{font-family:var(--mono);font-size:24px;font-weight:700;color:var(--kc,var(--amber));line-height:1}
+.ks{font-size:11px;color:var(--muted);margin-top:4px}
+
+/* Cards */
+.card{background:var(--s1);border:1px solid var(--bdr);border-radius:8px;overflow:hidden;margin-bottom:16px}
+.chead{padding:12px 17px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ctitle{font-size:14px;font-weight:600}
+.sdiv{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.sdiv-l{font-size:10px;font-weight:700;color:var(--amber);text-transform:uppercase;letter-spacing:.15em;white-space:nowrap}
+.sdiv-ln{flex:1;height:1px;background:var(--bdr)}
+
+/* Dashboard */
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.dc{background:var(--s1);border:1px solid var(--bdr);border-radius:8px;padding:15px 17px}
+.brow{display:flex;align-items:center;gap:10px;margin:5px 0}
+.bbg{flex:1;height:5px;background:var(--bdr);border-radius:3px;overflow:hidden}
+.bfill{height:100%;border-radius:3px}
+.rrow{display:flex;align-items:center;gap:7px;padding:7px 10px;background:var(--s2);border-radius:6px;margin-bottom:4px;flex-wrap:wrap}
+
+/* Alert */
+.alert{border-radius:7px;padding:10px 14px;display:flex;align-items:flex-start;gap:9px;margin-bottom:14px}
+.awt{background:rgba(245,200,66,.07);border:1px solid rgba(245,200,66,.3)}
+.aok{background:rgba(39,200,122,.07);border:1px solid rgba(39,200,122,.3)}
+.aer{background:var(--redBg);border:1px solid rgba(224,82,82,.3)}
+.at{font-weight:600;font-size:13px}.ab{font-size:12px;color:var(--muted);margin-top:2px}
+
+/* Legend */
+.legend{background:var(--s1);border:1px solid var(--bdr);border-radius:8px;padding:11px 15px;margin-top:13px}
+.lgrid{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+
+/* Modal */
+#mov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:200;align-items:center;justify-content:center;padding:16px}
+#mov.open{display:flex}
+#mbox{background:var(--s1);border:1px solid var(--bdr);border-radius:10px;width:560px;max-width:95vw;max-height:90vh;overflow:auto}
+#mhdr{padding:14px 19px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between}
+.mttl{font-size:15px;font-weight:600}
+.mcls{background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;line-height:1;padding:0 4px}
+.mcls:hover{color:var(--txt)}
+#mbdy{padding:19px}
+.mftr{display:flex;justify-content:flex-end;gap:10px;margin-top:15px}
+
+/* Forms */
+.fg2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.fg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:11px}
+.fg{display:flex;flex-direction:column;gap:5px;margin-bottom:2px}
+.fl{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+.fl .req{color:var(--red)}
+.fc{background:var(--s2);border:1px solid var(--bdr);color:var(--txt);padding:7px 10px;border-radius:5px;font-family:var(--sans);font-size:13px;outline:none;transition:border-color .15s}
+.fc:focus{border-color:var(--amber)}
+textarea.fc{resize:vertical;min-height:55px}
+.fhint{font-size:11px;color:var(--muted);margin-top:3px}
+.fnote{font-size:11px;padding:6px 9px;border-radius:4px;margin-top:4px}
+.fn-w{background:rgba(245,200,66,.07);border:1px solid rgba(245,200,66,.25);color:var(--yel)}
+.fn-ok{background:rgba(39,200,122,.08);border:1px solid rgba(39,200,122,.25);color:var(--green)}
+.fhr{border:none;border-top:1px solid var(--bdr);margin:6px 0}
+
+/* Import */
+.imp-zone{border:2px dashed var(--bdr);border-radius:8px;padding:32px 20px;text-align:center;cursor:pointer;transition:border-color .2s;margin-bottom:14px}
+.imp-zone:hover,.imp-zone.drag{border-color:var(--amber);background:var(--amberBg)}
+.imp-zone-title{font-size:15px;font-weight:600;margin-bottom:6px}
+.imp-zone-sub{font-size:12px;color:var(--muted)}
+.imp-zone input[type=file]{display:none}
+.prev-tbl{font-size:12px}
+.prev-tbl th{font-size:10px;background:var(--bg)}
+.prev-tbl td{padding:7px 11px}
+.badge-new{display:inline-block;padding:1px 7px;border-radius:10px;background:var(--greenBg);color:var(--green);font-size:10px;font-weight:700}
+.badge-dup{display:inline-block;padding:1px 7px;border-radius:10px;background:var(--s2);color:var(--dim);font-size:10px;font-weight:700}
+.badge-nowk{display:inline-block;padding:1px 7px;border-radius:10px;background:var(--yelBg);color:var(--yel);font-size:10px;font-weight:700}
+.worker-info{font-size:12px;color:var(--muted);margin-bottom:14px}
+
+/* No results */
+.empty{text-align:center;padding:36px;color:var(--muted);font-size:13px}
+
+@media(max-width:720px){
+  #hdr,#main{padding-left:14px;padding-right:14px}
+  .fg2,.fg3{grid-template-columns:1fr}
+  .dgrid{grid-template-columns:1fr}
+  .kgrid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:440px){.kgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="hdr"></div>
+<div id="main"><div class="loading">Loading&#8230;</div></div>
+<div id="mov" onclick="if(event.target===this)closeMod()">
+  <div id="mbox">
+    <div id="mhdr"><span class="mttl" id="mttl"></span><button class="mcls" onclick="closeMod()">&#215;</button></div>
+    <div id="mbdy"></div>
+  </div>
+</div>
+<script>
+/* ── CONSTANTS ── */
+const HOURLY=20;
+const RATINGS=['Light','Medium','Heavy','Full Remodel'];
+const WTYPES=['In-House','Contract','Contractor'];
+const WO_TYPES=['Resident','Internal','Unit Turn'];
+
+/* ── STATE ── */
+const S={
+  tab:'orders', week:'', workers:[], orders:[],
+  f:{search:'',wType:'',rating:'',issue:''},
+  editH:null, editR:null,
+  imp:{file:null,preview:null,err:null,done:null},
+  colW:{} // persists column widths across re-renders
+};
+
+/* ── STORAGE ── */
+async function loadData(){
+  try{
+    const w=await window.storage.get('cot4_w');
+    const o=await window.storage.get('cot4_o');
+    S.workers=w?JSON.parse(w.value):JSON.parse(JSON.stringify(SW));
+    S.orders=o?JSON.parse(o.value):JSON.parse(JSON.stringify(SO));
+  }catch(e){
+    S.workers=JSON.parse(JSON.stringify(SW));
+    S.orders=JSON.parse(JSON.stringify(SO));
+  }
+}
+function save(){
+  try{window.storage.set('cot4_w',JSON.stringify(S.workers));window.storage.set('cot4_o',JSON.stringify(S.orders));}catch(e){}
+}
+
+/* ── DATE / WEEK UTILS ── */
+function uid(){return 'x'+Math.random().toString(36).slice(2,9)}
+function esc(s){return s?String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'):''}
+function fMon(n){return n!=null&&n>0?'$'+Number(n).toLocaleString():'&#8212;'}
+
+function isoWeek(dateStr){
+  if(!dateStr)return null;
+  const d=new Date(dateStr+'T12:00:00Z');
+  const dow=d.getUTCDay()||7;
+  const thu=new Date(d);thu.setUTCDate(d.getUTCDate()+4-dow);
+  const y=thu.getUTCFullYear();
+  const jan1=new Date(Date.UTC(y,0,1));
+  const wn=Math.ceil((((thu-jan1)/86400000)+1)/7);
+  return y+'-W'+String(wn).padStart(2,'0');
+}
+
+function weekRange(wkStr){
+  const[ys,wns]=wkStr.split('-W');
+  const y=parseInt(ys),wn=parseInt(wns);
+  const jan4=new Date(y,0,4);
+  const dow=jan4.getDay()||7;
+  const mon=new Date(jan4);
+  mon.setDate(jan4.getDate()-(dow-1)+(wn-1)*7);
+  mon.setHours(0,0,0,0);
+  const sun=new Date(mon);sun.setDate(mon.getDate()+6);sun.setHours(23,59,59,999);
+  return{start:mon,end:sun};
+}
+
+function weekLabel(wkStr){
+  try{
+    const{start,end}=weekRange(wkStr);
+    const o={month:'short',day:'numeric'};
+    const s=start.toLocaleDateString('en-US',o);
+    const e=end.toLocaleDateString('en-US',{...o,year:'numeric'});
+    return s+' &#8211; '+e;
+  }catch(e){return wkStr}
+}
+
+function currentWeek(){
+  return isoWeek(new Date().toISOString().split('T')[0]);
+}
+
+function prevWeek(wkStr){
+  const{start}=weekRange(wkStr);
+  start.setDate(start.getDate()-7);
+  return isoWeek(start.toISOString().split('T')[0]);
+}
+function nextWeek(wkStr){
+  const{start}=weekRange(wkStr);
+  start.setDate(start.getDate()+7);
+  return isoWeek(start.toISOString().split('T')[0]);
+}
+
+function excelToDate(n){
+  if(!n||isNaN(n)||n<1)return null;
+  const ms=Math.round((n-25569)*86400000);
+  const d=new Date(ms);
+  const y=d.getUTCFullYear();
+  const m=String(d.getUTCMonth()+1).padStart(2,'0');
+  const dd=String(d.getUTCDate()).padStart(2,'0');
+  return y+'-'+m+'-'+dd;
+}
+
+function fDate(s){if(!s)return '&#8212;';const d=new Date(s+'T12:00:00Z');return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+function fDateSh(s){if(!s)return '&#8212;';const d=new Date(s+'T12:00:00Z');return d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}
+
+/* ── EFFICIENCY ── */
+function dayDiff(a,b){
+  if(!a||!b)return null;
+  const da=new Date(a+'T12:00:00Z');
+  const db=new Date(b+'T12:00:00Z');
+  const diff=Math.round((db-da)/86400000);
+  return diff>=0?diff:null;
+}
+
+function timeEff(createdAt,completedAt,estH){
+  const diff=dayDiff(createdAt,completedAt);
+  if(diff===null)return null;
+  if(diff===0)return 100;
+  const eh=estH&&estH>0?estH:8;
+  return Math.max(0,Math.round(eh/(eh+diff*8)*100));
+}
+
+function costEff(estH,cost){
+  if(!estH||!cost||cost<=0)return null;
+  return Math.min(150,Math.round(estH*HOURLY/cost*100));
+}
+
+function ec(s){if(s==null)return 'var(--muted)';if(s>=90)return 'var(--green)';if(s>=65)return 'var(--yel)';if(s>=45)return 'var(--amber)';return 'var(--red)'}
+function eb(s){if(s==null)return 'rgba(122,130,153,.1)';if(s>=90)return 'rgba(39,200,122,.12)';if(s>=65)return 'rgba(245,200,66,.1)';if(s>=45)return 'rgba(245,166,35,.1)';return 'rgba(224,82,82,.12)'}
+function ebdr(s){if(s==null)return 'rgba(122,130,153,.2)';if(s>=90)return 'rgba(39,200,122,.3)';if(s>=65)return 'rgba(245,200,66,.3)';if(s>=45)return 'rgba(245,166,35,.3)';return 'rgba(224,82,82,.3)'}
+function elbl(s){if(s==null)return 'N/A';if(s>=90)return 'Excellent';if(s>=65)return 'Good';if(s>=45)return 'Fair';return 'Poor'}
+function avg(arr){const v=arr.filter(x=>x!=null);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null}
+function lookupW(name){if(!name)return null;return S.workers.find(w=>w.name.toLowerCase().trim()===String(name).toLowerCase().trim())}
+
+/* ── COLUMN RESIZE ── */
+// Default widths: [default, min]  for each column in the orders table
+const O_COLS=[[75,55],[165,90],[210,120],[135,80],[90,60],[135,80],[88,60],[80,55],[92,60],[125,80],[90,60],[90,60],[88,70]];
+// Workers table cols
+const W_COLS=[[185,100],[120,70],[120,70],[105,65],[200,80],[95,70]];
+
+let RST=null; // active resize state
+
+function mkCG(key,defs){
+  return '<colgroup>'+defs.map(([dw,mw],i)=>{
+    const w=S.colW[key+'_'+i]||dw;
+    return `<col id="cg-${key}-${i}" style="width:${w}px;min-width:${mw}px">`;
+  }).join('')+'</colgroup>';
+}
+
+function thR(label,idx,key,extraStyle){
+  const s=extraStyle?` style="${extraStyle}"`:'';
+  return `<th${s}>${label}<div class="rh" onmousedown="startRsz(event,${idx},'${key}',this)"></div></th>`;
+}
+
+function startRsz(e,idx,key,handle){
+  const th=handle.parentElement;
+  RST={idx,key,x:e.clientX,sw:th.offsetWidth,handle,col:document.getElementById('cg-'+key+'-'+idx),min:0};
+  // Find min from defaults
+  const defs=key==='orders'?O_COLS:W_COLS;
+  if(defs[idx])RST.min=defs[idx][1];
+  handle.classList.add('dragging');
+  document.body.classList.add('col-resizing');
+  e.preventDefault();e.stopPropagation();
+}
+
+document.addEventListener('mousemove',function(e){
+  if(!RST)return;
+  const nw=Math.max(RST.min,RST.sw+(e.clientX-RST.x));
+  if(RST.col){RST.col.style.width=nw+'px';RST.col.style.minWidth=RST.min+'px';}
+  RST.nw=nw;
+});
+
+document.addEventListener('mouseup',function(){
+  if(!RST)return;
+  if(RST.nw)S.colW[RST.key+'_'+RST.idx]=RST.nw;
+  RST.handle.classList.remove('dragging');
+  document.body.classList.remove('col-resizing');
+  RST=null;
+});
+
+/* ── HTML HELPERS ── */
+function pill(score,lbl){
+  if(score==null)return '<span style="color:var(--dim);font-size:11px">&#8212;</span>';
+  const txt=score===100?'&#10003; Same day':score+'%';
+  return `<span class="spill" style="background:${eb(score)};border:1px solid ${ebdr(score)};color:${ec(score)}">${txt}${lbl?'<span style="opacity:.55;font-size:9px;margin-left:2px">'+lbl+'</span>':''}</span>`;
+}
+function pillSm(score){
+  if(score==null)return '<span style="color:var(--dim);font-size:10px">&#8212;</span>';
+  const txt=score===100?'100%':score+'%';
+  return `<span class="spill spill-sm" style="background:${eb(score)};border:1px solid ${ebdr(score)};color:${ec(score)}">${txt}</span>`;
+}
+function typeTag(t){
+  const m={'Resident':'t-res','Internal':'t-int','Unit Turn':'t-unt'};
+  return `<span class="tag ${m[t]||'t-int'}">${esc(t||'')}</span>`;
+}
+function ratingTag(r){
+  const m={'Light':'t-l','Medium':'t-m','Heavy':'t-h','Full Remodel':'t-fr'};
+  return `<span class="tag ${m[r]||'t-l'}">${esc(r||'Light')}</span>`;
+}
+function issueTag(issue){
+  if(!issue)return '';
+  const n=issue.toLowerCase();
+  let bg='rgba(180,140,255,.12)',c='#b48cff';
+  if(n.includes('air')&&n.includes('condit')){bg='var(--blueBg)';c='var(--blue)'}
+  else if(n.includes('light')||n.includes('electric')||n.includes('breaker')){bg='var(--yelBg)';c='var(--yel)'}
+  else if(n.includes('leak')||n.includes('drain')||n.includes('pipe')||n.includes('sink')||n.includes('plumb')){bg='var(--greenBg)';c='var(--green)'}
+  else if(n.includes('rat')||n.includes('mice')||n.includes('pest')){bg='var(--redBg)';c='var(--red)'}
+  else if(n.includes('roof')||n.includes('ceiling')){bg='rgba(245,166,35,.12)';c='var(--amber)'}
+  else if(n.includes('door')||n.includes('window')){bg='rgba(180,140,255,.12)';c='#b48cff'}
+  return `<span class="tag" style="background:${bg};color:${c};margin-top:3px">${esc(issue)}</span>`;
+}
+function wchip(type){
+  const m={'In-House':['ch-h','&#128119;'],'Contract':['ch-c','&#128296;'],'Contractor':['ch-x','&#128296;']};
+  const[cls,ico]=m[type]||['ch-u','?'];
+  return `<span class="chip ${cls}">${ico} ${esc(type||'Unknown')}</span>`;
+}
+function sdiv(lbl){return `<div class="sdiv"><span class="sdiv-l">${esc(lbl)}</span><div class="sdiv-ln"></div></div>`}
+function selOpts(arr,val){return arr.map(o=>`<option value="${esc(o)}"${o===val?' selected':''}>${esc(o)}</option>`).join('')}
+
+/* ── SEED DATA ── */
+const SW=[
+  {id:'w1',name:'Matuk, Nick',type:'Contractor',rate:0,notes:'AC specialist'},
+  {id:'w2',name:'Dias, Marlon',type:'Contractor',rate:0,notes:'AC / HVAC'},
+  {id:'w3',name:'English, John',type:'In-House',rate:160,notes:'General maintenance'},
+  {id:'w4',name:'Bernard, Jamel',type:'In-House',rate:160,notes:'General maintenance'},
+  {id:'w5',name:'Electrician Guiterrez, Jamie',type:'Contractor',rate:0,notes:'Licensed electrician'},
+  {id:'w6',name:'Rios, Rodrigo',type:'In-House',rate:160,notes:'Maintenance tech'},
+  {id:'w7',name:'Smith, Joseph',type:'In-House',rate:200,notes:'Senior technician'},
+  {id:'w8',name:'Porter, Rushun',type:'Contractor',rate:0,notes:'Pest control'},
+];
+const SO=[
+  {id:'so1',afId:'1950-1',property:'1016 Ruby Lane, Orange, TX 77630',desc:'A/C not working. Recently serviced a month ago.',type:'Resident',issue:'Air Conditioner',rating:'Medium',createdAt:'2026-06-08',completedAt:'2026-06-08',assignedTo:'Matuk, Nick',wType:'Contractor',cost:0,estH:null,notes:''},
+  {id:'so2',afId:'1759-1',property:'1019 Liberty Ave, Port Arthur, TX 77640',desc:'Lights turning off and on in certain areas of house.',type:'Resident',issue:'Lighting',rating:'Light',createdAt:'2026-06-09',completedAt:'2026-06-09',assignedTo:'Electrician Guiterrez, Jamie',wType:'Contractor',cost:0,estH:8,notes:''},
+  {id:'so3',afId:'1704-1',property:'1190 Campus St, Beaumont, TX 77705',desc:'Window does not close.',type:'Resident',issue:'Window',rating:'Light',createdAt:'2026-06-10',completedAt:'2026-06-10',assignedTo:'Rios, Rodrigo',wType:'In-House',cost:160,estH:8,notes:''},
+  {id:'so4',afId:'1815-1',property:'10314 Bell Garden, Houston, TX 77041',desc:'AC needs freon recharge.',type:'Resident',issue:'Air Conditioner',rating:'Light',createdAt:'2026-06-07',completedAt:'2026-06-08',assignedTo:'Dias, Marlon',wType:'Contractor',cost:0,estH:4,notes:''},
+  {id:'so5',afId:'1722-1',property:'1370 Live Oak St, Beaumont, TX 77703',desc:'Windows busted, kitchen sink not operable, roof falling in.',type:'Resident',issue:'Multiple Repairs',rating:'Heavy',createdAt:'2026-06-05',completedAt:'2026-06-09',assignedTo:'Smith, Joseph',wType:'In-House',cost:800,estH:32,notes:''},
+  {id:'so6',afId:'1881-1',property:'1108 Dallas St, Port Neches, TX 77651',desc:'AC not working. Tenant has small children. Urgent.',type:'Internal',issue:'Air Conditioner',rating:'Medium',createdAt:'2026-06-09',completedAt:'2026-06-10',assignedTo:'Matuk, Nick',wType:'Contractor',cost:0,estH:8,notes:'Urgent'},
+  {id:'so7',afId:'1933-1',property:'1108 Dallas St Unit 1, Port Neches, TX 77651',desc:'Master bedroom ceiling leaking, yellow-orange stain.',type:'Resident',issue:'Ceiling Leak',rating:'Medium',createdAt:'2026-06-08',completedAt:'2026-06-10',assignedTo:'Smith, Joseph',wType:'In-House',cost:320,estH:12,notes:''},
+  {id:'so8',afId:'1600-1',property:'1105 S 16th St, Nederland, TX 77627',desc:'Needs grass cut.',type:'Internal',issue:'Landscaping',rating:'Light',createdAt:'2026-06-08',completedAt:'2026-06-08',assignedTo:'English, John',wType:'In-House',cost:160,estH:6,notes:''},
+];
+
+/* ── RENDER HEADER ── */
+function rHdr(){
+  const tabs=[{id:'dashboard',l:'Dashboard'},{id:'orders',l:'Work Orders'},{id:'workers',l:'Workers'},{id:'import',l:'Import'}];
+  const wkInput=S.week?S.week:'';
+  return `
+    <div class="hdr-top">
+      <div class="brand">
+        <div class="brand-icon">&#127959;</div>
+        <div><div class="brand-co">Construction Division</div><div class="brand-name">Operations Tracker</div></div>
+      </div>
+      <div class="tabs">
+        ${tabs.map(t=>`<button class="tab${S.tab===t.id?' on':''}" onclick="setTab('${t.id}')">${t.l}</button>`).join('')}
+      </div>
+    </div>
+    <div class="wkbar">
+      <button class="wk-nav" onclick="shiftWeek(-1)" title="Previous week">&#8249;</button>
+      <span class="wk-label">&#128197; ${weekLabel(S.week)}</span>
+      <span class="wk-sub">Week ${S.week.split('-W')[1]}</span>
+      <button class="wk-nav" onclick="shiftWeek(1)" title="Next week">&#8250;</button>
+      <input class="wk-inp" type="week" value="${esc(wkInput)}" onchange="setWeek(this.value)" title="Jump to week">
+      <div class="wk-sep"></div>
+      <span class="wk-count">${getWeekOrders().length} order${getWeekOrders().length!==1?'s':''} this week</span>
+    </div>`;
+}
+
+function shiftWeek(dir){
+  S.week=dir<0?prevWeek(S.week):nextWeek(S.week);
+  render();
+}
+function setWeek(val){
+  if(val)S.week=val;
+  render();
+}
+function setTab(t){S.tab=t;S.editH=null;S.editR=null;render()}
+
+function getWeekOrders(){
+  if(!S.week)return S.orders.filter(o=>o.completedAt);
+  return S.orders.filter(o=>o.completedAt&&isoWeek(o.completedAt)===S.week);
+}
+
+/* ── RENDER DASHBOARD ── */
+function rDash(){
+  const wos=getWeekOrders();
+  const tot=wos.length;
+  const totCost=wos.reduce((a,o)=>a+(o.cost||0),0);
+  const teffs=wos.map(o=>timeEff(o.createdAt,o.completedAt,o.estH));
+  const ceffs=wos.map(o=>costEff(o.estH,o.cost));
+  const at=avg(teffs);
+  const ac=avg(ceffs.filter(x=>x!=null));
+  const pendH=wos.filter(o=>o.estH==null).length;
+  const sameDay=wos.filter(o=>dayDiff(o.createdAt,o.completedAt)===0).length;
+
+  const kpis=[
+    {l:'Orders This Week',v:tot,s:'Completed',c:'var(--amber)'},
+    {l:'Same-Day Completions',v:sameDay,s:tot>0?Math.round(sameDay/tot*100)+'% of orders':'',c:'var(--green)'},
+    {l:'Time Efficiency',v:at!=null?at+'%':'&#8212;',s:elbl(at),c:ec(at)},
+    {l:'Cost Efficiency',v:ac!=null?ac+'%':'&#8212;',s:ac!=null?elbl(ac):'Needs est. hours',c:ec(ac)},
+    {l:'Total Cost',v:totCost>0?fMon(totCost):'$0',s:'Recorded this week',c:'#4e9ef5'},
+    {l:'Est. Hours Pending',v:pendH,s:'Need manual entry',c:pendH>0?'var(--yel)':'var(--green)'},
+  ];
+
+  const kHtml=kpis.map(k=>`<div class="kcard" style="--kc:${k.c}"><div class="kl">${k.l}</div><div class="kv">${k.v}</div><div class="ks">${k.s}</div></div>`).join('');
+
+  const byW=WTYPES.map(wt=>{
+    const ws=wos.filter(o=>o.wType===wt);
+    return{wt,n:ws.length,cost:ws.reduce((a,o)=>a+(o.cost||0),0),teff:avg(ws.map(o=>timeEff(o.createdAt,o.completedAt,o.estH)))};
+  });
+
+  const issueMap={};
+  wos.forEach(o=>{
+    const k=o.issue||'Unspecified';
+    issueMap[k]=(issueMap[k]||0)+1;
+  });
+  const topIssues=Object.entries(issueMap).sort((a,b)=>b[1]-a[1]).slice(0,6);
+
+  const warnHtml=pendH>0?`<div class="alert awt"><span>&#9888;&#65039;</span><div><div class="at">${pendH} Order${pendH!==1?'s':''} Missing Estimated Hours</div><div class="ab">Go to Work Orders and click the yellow cell to set hours. This unlocks cost &amp; time efficiency scores.</div></div></div>`:'';
+
+  const wkrHtml=byW.filter(b=>b.n>0).map(({wt,n,cost,teff})=>`
+    <div style="margin-bottom:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <div style="display:flex;align-items:center;gap:8px">${wchip(wt)}<span style="font-size:12px;color:var(--muted)">${n} job${n!==1?'s':''} &middot; ${cost>0?fMon(cost):'$0 logged'}</span></div>
+        ${pillSm(teff)}
+      </div>
+    </div>`).join('');
+
+  const issueHtml=topIssues.map(([issue,n])=>`<div class="brow">
+    <div style="min-width:130px">${issueTag(issue)||`<span style="color:var(--muted);font-size:11px">${esc(issue)}</span>`}</div>
+    <div class="bbg"><div class="bfill" style="width:${tot?n/tot*100:0}%;background:var(--amber)"></div></div>
+    <span style="font-family:var(--mono);font-size:12px;font-weight:600;min-width:20px;text-align:right">${n}</span>
+  </div>`).join('');
+
+  const recentHtml=wos.slice(0,6).map(o=>{
+    const te=timeEff(o.createdAt,o.completedAt,o.estH);
+    const ce=costEff(o.estH,o.cost);
+    const dd=dayDiff(o.createdAt,o.completedAt);
+    const gap=dd===0?'Same day':(dd!=null?dd+' day'+(dd!==1?'s':''):'&#8212;');
+    return `<div class="rrow">
+      <span style="font-family:var(--mono);font-size:11px;color:var(--amber);min-width:64px">${esc(o.afId)}</span>
+      <span style="font-size:12px;flex:1;min-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.property)}</span>
+      ${typeTag(o.type)} ${ratingTag(o.rating)} ${wchip(o.wType)}
+      <span style="font-size:11px;color:var(--muted)">${gap}</span>
+      ${pillSm(te)} ${ce!=null?pillSm(ce):''}
+    </div>`;
+  }).join('');
+
+  return `
+    <div class="kgrid">${kHtml}</div>
+    ${warnHtml}
+    <div class="dgrid">
+      <div class="dc">${sdiv('By Worker Group')}${wkrHtml||'<div style="color:var(--muted);font-size:13px">No orders this week.</div>'}</div>
+      <div class="dc">${sdiv('By Issue Type')}${issueHtml||'<div style="color:var(--muted);font-size:13px">No issues recorded.</div>'}</div>
+    </div>
+    ${tot>0?`<div class="dc" style="margin-top:16px">${sdiv('This Week\'s Orders')}${recentHtml}</div>`:''}`;
+}
+
+/* ── RENDER WORK ORDERS ── */
+function getFilt(){
+  const wos=getWeekOrders();
+  const f=S.f;
+  return wos.filter(o=>{
+    if(f.wType&&o.wType!==f.wType)return false;
+    if(f.rating&&o.rating!==f.rating)return false;
+    if(f.issue&&o.issue!==f.issue)return false;
+    if(f.search){
+      const s=f.search.toLowerCase();
+      if(![o.afId,o.property,o.desc,o.assignedTo,o.issue].some(x=>x&&String(x).toLowerCase().includes(s)))return false;
+    }
+    return true;
+  });
+}
+
+function rEstHCell(o){
+  if(S.editH===o.id){
+    const v=o.estH!=null?o.estH:'';
+    return `<div class="ie-wrap">
+      <input id="ehi-${esc(o.id)}" class="ie-inp ie-inp-sm" type="number" value="${v}" min="0" step="0.5"
+        onkeydown="ehKey(event,'${esc(o.id)}')" onblur="saveEH('${esc(o.id)}')" autocomplete="off">
+      <button class="ie-ok" onmousedown="event.preventDefault();saveEH('${esc(o.id)}')">&#10003;</button>
+    </div>`;
+  }
+  if(o.estH==null)return `<span class="esth-set" onclick="startEH('${esc(o.id)}')">Set &#9998;</span>`;
+  return `<span class="esth-val" onclick="startEH('${esc(o.id)}')" title="Click to edit">${o.estH}h &#9998;</span>`;
+}
+
+function rRatingCell(o){
+  if(S.editR===o.id){
+    return `<select id="rs-${esc(o.id)}" class="ie-rat" onchange="saveR('${esc(o.id)}')" onblur="cancelR()">
+      ${RATINGS.map(r=>`<option value="${esc(r)}"${o.rating===r?' selected':''}>${esc(r)}</option>`).join('')}
+    </select>`;
+  }
+  return `<span onclick="startR('${esc(o.id)}')" title="Click to change" style="cursor:pointer">${ratingTag(o.rating)}<span style="font-size:9px;color:var(--dim);margin-left:3px">&#9998;</span></span>`;
+}
+
+function rORow(o){
+  const te=timeEff(o.createdAt,o.completedAt,o.estH);
+  const ce=costEff(o.estH,o.cost);
+  const dd=dayDiff(o.createdAt,o.completedAt);
+  const gapTxt=dd===null?'&#8212;':dd===0?'<span style="color:var(--green);font-size:11px;font-weight:600">Same day</span>':'<span style="color:'+(dd>3?'var(--red)':dd>1?'var(--amber)':'var(--yel)')+';font-size:11px;font-weight:600">'+dd+' day'+(dd!==1?'s':'')+'</span>';
+  return `<tr>
+    <td><span style="font-family:var(--mono);font-size:11px;font-weight:600;color:var(--amber)">${esc(o.afId||'&#8212;')}</span></td>
+    <td><div style="font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(o.property)}">${esc(o.property)}</div></td>
+    <td><div style="font-size:12px;color:var(--muted);white-space:normal;word-break:break-word;line-height:1.45">${esc(o.desc)}</div></td>
+    <td><div>${typeTag(o.type)}</div>${o.issue?'<div style="margin-top:3px">'+issueTag(o.issue)+'</div>':''}</td>
+    <td id="rc-${esc(o.id)}">${rRatingCell(o)}</td>
+    <td>${wchip(o.wType)}<div style="font-size:11px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.assignedTo||'&#8212;')}</div></td>
+    <td id="ehc-${esc(o.id)}" style="background:rgba(245,200,66,.04)">${rEstHCell(o)}<div style="font-size:10px;color:var(--dim);margin-top:2px">${o.estH!=null?'bench $'+o.estH*HOURLY:''}</div></td>
+    <td><span style="font-family:var(--mono);font-size:13px;font-weight:600">${o.cost>0?fMon(o.cost):'&#8212;'}</span></td>
+    <td><div style="font-size:11px;color:var(--muted);white-space:nowrap">${fDateSh(o.createdAt)}</div><div style="font-size:10px;color:var(--dim)">created</div></td>
+    <td><div style="font-size:11px;color:var(--muted);white-space:nowrap">${fDateSh(o.completedAt)}</div><div style="margin-top:3px">${gapTxt}</div></td>
+    <td style="background:rgba(78,158,245,.04)">${pill(te,'T')}</td>
+    <td style="background:rgba(245,166,35,.04)">${ce!=null?pill(ce,'C'):'<span style="font-size:10px;color:var(--dim)">Set hrs</span>'}</td>
+    <td><div style="display:flex;gap:4px">
+      <button class="btn bf" onclick="openEditO('${esc(o.id)}')">Edit</button>
+      <button class="btn bd" onclick="delO('${esc(o.id)}')">&#10005;</button>
+    </div></td>
+  </tr>`;
+}
+
+function rOrders(){
+  const filt=getFilt();
+  const issues=[...new Set(getWeekOrders().map(o=>o.issue).filter(Boolean))].sort();
+  return `
+    <div class="ctrlbar">
+      <input class="ci" type="text" placeholder="Search..." style="width:180px"
+        value="${esc(S.f.search)}" oninput="S.f.search=this.value;render()">
+      <select class="cs" onchange="S.f.wType=this.value;render()">
+        <option value="">All Workers</option>${selOpts(WTYPES,S.f.wType)}
+      </select>
+      <select class="cs" onchange="S.f.rating=this.value;render()">
+        <option value="">All Ratings</option>${selOpts(RATINGS,S.f.rating)}
+      </select>
+      <select class="cs" onchange="S.f.issue=this.value;render()">
+        <option value="">All Issues</option>${issues.map(i=>`<option value="${esc(i)}"${S.f.issue===i?' selected':''}>${esc(i)}</option>`).join('')}
+      </select>
+      <div class="sp"></div>
+      <span class="cnt">${filt.length} order${filt.length!==1?'s':''}</span>
+      <button class="btn bp" onclick="openAddO()">+ Add Work Order</button>
+    </div>
+    <div class="twrap">
+      <table style="min-width:1200px;table-layout:fixed">
+        ${mkCG('orders',O_COLS)}
+        <thead><tr>
+          ${thR('WO #',0,'orders')}
+          ${thR('Property Address',1,'orders')}
+          ${thR('Description',2,'orders')}
+          ${thR('Type / Issue',3,'orders')}
+          ${thR('Rating &#9998;',4,'orders')}
+          ${thR('Worker',5,'orders')}
+          ${thR('Est. Hrs &#9733;',6,'orders','color:var(--yel)')}
+          ${thR('Cost',7,'orders')}
+          ${thR('Created',8,'orders')}
+          ${thR('Completed / Gap',9,'orders')}
+          ${thR('Time Eff',10,'orders','background:rgba(78,158,245,.06)')}
+          ${thR('Cost Eff',11,'orders','background:rgba(245,166,35,.06)')}
+          <th></th>
+        </tr></thead>
+        <tbody>${filt.length?filt.map(rORow).join(''):'<tr><td colspan="13" class="empty">No work orders for this week. Import from AppFolio or add manually.</td></tr>'}</tbody>
+      </table>
+    </div>
+    <div class="legend" style="margin-top:13px">
+      <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:7px">Efficiency Guide</div>
+      <div class="lgrid">
+        <div><strong style="color:var(--amber)">Time Eff:</strong> Same day = 100%. Each extra day adds 8h of delay: estHrs &divide; (estHrs + extraDays &times; 8).</div>
+        <div><strong style="color:var(--amber)">Cost Eff:</strong> Benchmark (estHrs &times; $20) &divide; actual cost &times; 100. Requires est. hours + cost &gt; $0.</div>
+        <div><span style="color:var(--green);font-weight:600">&ge;90% Excellent</span> &nbsp; <span style="color:var(--yel);font-weight:600">&ge;65% Good</span> &nbsp; <span style="color:var(--amber);font-weight:600">&ge;45% Fair</span> &nbsp; <span style="color:var(--red);font-weight:600">&lt;45% Poor</span></div>
+      </div>
+    </div>`;
+}
+
+/* ── RENDER WORKERS ── */
+function rWorkers(){
+  const wclr={'In-House':'var(--green)','Contract':'var(--yel)','Contractor':'var(--red)'};
+  const rows=S.workers.map(w=>`<tr>
+    <td><div style="font-weight:600;font-size:13px">${esc(w.name)}</div></td>
+    <td>${wchip(w.type)}</td>
+    <td><span style="font-family:var(--mono);font-weight:600;color:${wclr[w.type]||'var(--muted)'}">${w.rate>0?fMon(w.rate):'Variable'}</span></td>
+    <td><span style="font-family:var(--mono);font-size:12px;color:var(--muted)">${w.rate>0?'$'+(w.rate/8).toFixed(2)+'/h':'&#8212;'}</span></td>
+    <td style="font-size:12px;color:var(--muted);max-width:200px">${esc(w.notes||'&#8212;')}</td>
+    <td><div style="display:flex;gap:4px">
+      <button class="btn bf" onclick="openEditW('${esc(w.id)}')">Edit</button>
+      <button class="btn bd" onclick="delW('${esc(w.id)}')">&#10005;</button>
+    </div></td>
+  </tr>`).join('');
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap;gap:12px">
+      <div>
+        <div style="font-weight:600;font-size:15px">Worker Registry</div>
+        <div class="worker-info">Worker names must exactly match the Vendor name in AppFolio reports for auto-classification during import. New vendors are added automatically on import as Contractors.</div>
+      </div>
+      <button class="btn bp" onclick="openAddW()">+ Add Worker</button>
+    </div>
+    <div class="twrap"><table style="table-layout:fixed">
+      ${mkCG('workers',W_COLS)}
+      <thead><tr>
+        ${thR('Name / Company',0,'workers')}
+        ${thR('Type',1,'workers')}
+        ${thR('Daily Rate',2,'workers')}
+        ${thR('Hourly',3,'workers')}
+        ${thR('Notes',4,'workers')}
+        <th></th>
+      </tr></thead>
+      <tbody>${rows||'<tr><td colspan="6" class="empty">No workers yet.</td></tr>'}</tbody>
+    </table></div>`;
+}
+
+/* ── RENDER IMPORT ── */
+function rImport(){
+  let prevHtml='';
+  if(S.imp.err){
+    prevHtml=`<div class="alert aer"><span>&#10005;</span><div><div class="at">Import Error</div><div class="ab">${esc(S.imp.err)}</div></div></div>`;
+  }else if(S.imp.done){
+    prevHtml=`<div class="alert aok"><span>&#10003;</span><div><div class="at">${S.imp.done.added} order${S.imp.done.added!==1?'s':''} imported${S.imp.done.skipped>0?' &middot; '+S.imp.done.skipped+' duplicates skipped':''}</div>${S.imp.done.newW>0?`<div class="ab">${S.imp.done.newW} new vendor${S.imp.done.newW!==1?'s':''} added to the Workers registry as Contractors. Go to Workers tab to update their type if needed.</div>`:''}${S.imp.done.pendH>0?`<div class="ab" style="margin-top:4px">${S.imp.done.pendH} imported order${S.imp.done.pendH!==1?'s':''} need estimated hours set. Go to Work Orders to fill them in.</div>`:''}</div></div>`;
+  }else if(S.imp.preview&&S.imp.preview.length>0){
+    const p=S.imp.preview;
+    const newC=p.filter(r=>!r.dup).length;
+    const dupC=p.filter(r=>r.dup).length;
+    const weeks=[...new Set(p.filter(r=>!r.dup&&r.week).map(r=>r.week))].sort();
+    prevHtml=`
+      <div class="alert awt" style="margin-bottom:12px">
+        <span>&#128196;</span>
+        <div>
+          <div class="at">${p.length} orders found &mdash; ${newC} new, ${dupC} duplicate${dupC!==1?'s':''}</div>
+          <div class="ab">Weeks covered: ${weeks.map(w=>weekLabel(w)).join(', ')||'Unknown'}</div>
+        </div>
+      </div>
+      <div class="twrap" style="margin-bottom:12px">
+        <table class="prev-tbl" style="min-width:900px">
+          <thead><tr><th>WO #</th><th>Property</th><th>Description</th><th>Vendor</th><th>Created</th><th>Completed</th><th>Issue</th><th>Week</th><th>Status</th></tr></thead>
+          <tbody>${p.map(r=>`<tr style="${r.dup?'opacity:.45':''}">
+            <td><span style="font-family:var(--mono);color:var(--amber);font-size:11px">${esc(r.afId)}</span></td>
+            <td style="max-width:160px"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px" title="${esc(r.property)}">${esc(r.property)}</div></td>
+            <td style="max-width:160px"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--muted)" title="${esc(r.desc)}">${esc(r.desc)}</div></td>
+            <td style="font-size:11px">${esc(r.assignedTo)||'<span style="color:var(--muted)">&#8212;</span>'}</td>
+            <td style="font-size:11px;color:var(--muted)">${fDateSh(r.createdAt)}</td>
+            <td style="font-size:11px;color:var(--muted)">${fDateSh(r.completedAt)}</td>
+            <td>${issueTag(r.issue)||'<span style="color:var(--dim);font-size:11px">&#8212;</span>'}</td>
+            <td style="font-size:11px;color:var(--muted)">${esc(r.week||'&#8212;')}</td>
+            <td>${r.dup?'<span class="badge-dup">Duplicate</span>':r.newW?'<span class="badge-new">New vendor</span>':'<span class="badge-new">New</span>'}</td>
+          </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <button class="btn bp" onclick="confirmImport()">Import ${newC} New Order${newC!==1?'s':''}</button>
+        <button class="btn bg" onclick="S.imp={file:null,preview:null,err:null,done:null};render()">Cancel</button>
+        <span style="font-size:12px;color:var(--muted)">${dupC} duplicate${dupC!==1?'s':''} will be skipped</span>
+      </div>`;
+  }
+
+  return `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start">
+      <div>
+        <div style="font-weight:600;font-size:15px;margin-bottom:6px">Import from AppFolio</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.6">Export a Work Order report from AppFolio as Excel (.xlsx). Set the status filter to <strong style="color:var(--txt)">Completed</strong> for the week you want to report on. Then upload the file here.</div>
+        <div class="imp-zone" id="imp-zone" onclick="document.getElementById('fup').click()"
+          ondragover="event.preventDefault();this.classList.add('drag')"
+          ondragleave="this.classList.remove('drag')"
+          ondrop="event.preventDefault();this.classList.remove('drag');handleDrop(event)">
+          <input type="file" id="fup" accept=".xlsx,.xls" onchange="handleFile(event)">
+          <div style="font-size:32px;margin-bottom:8px">&#128194;</div>
+          <div class="imp-zone-title">Click to select AppFolio Work Order export</div>
+          <div class="imp-zone-sub">.xlsx file &middot; Drag and drop also works</div>
+        </div>
+        <div style="background:var(--s1);border:1px solid var(--bdr);border-radius:8px;padding:15px 17px">
+          <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:10px">What Gets Imported</div>
+          ${[['WO #','Work Order Number'],['Property','Property address (auto-parsed)'],['Description','Job Description'],['Vendor','Auto-matched or added to Workers'],['Created','Created At date'],['Completed','Work Done On date'],['Issue','Work Order Issue'],['Type','Work Order Type (Resident/Internal)'],['Cost','Amount']].map(([k,v])=>`<div style="display:flex;gap:10px;margin-bottom:5px;font-size:12px"><span style="color:var(--amber);font-weight:600;min-width:80px">${k}</span><span style="color:var(--muted)">${v}</span></div>`).join('')}
+        </div>
+      </div>
+      <div>
+        ${prevHtml||`<div style="background:var(--s1);border:1px solid var(--bdr);border-radius:8px;padding:30px;text-align:center;color:var(--muted)"><div style="font-size:32px;margin-bottom:10px">&#128202;</div><div style="font-size:13px">Upload an AppFolio export to see a preview before importing</div></div>`}
+      </div>
+    </div>`;
+}
+
+/* ── MODAL SYSTEM ── */
+function showMod(title,body){document.getElementById('mttl').textContent=title;document.getElementById('mbdy').innerHTML=body;document.getElementById('mov').classList.add('open')}
+function closeMod(){document.getElementById('mov').classList.remove('open')}
+
+/* ── ORDER FORM ── */
+function workerOpts(sel){
+  return `<option value="">&#8212; Select Worker &#8212;</option>`+S.workers.map(w=>`<option value="${esc(w.name)}"${w.name===sel?' selected':''}>${esc(w.name)} (${esc(w.type)})</option>`).join('');
+}
+function oForm(o){
+  const f=o||{};
+  const wm=f.assignedTo?lookupW(f.assignedTo):null;
+  return `
+    <div class="fg2"><div class="fg"><label class="fl">WO # (AppFolio)</label><input id="f_afId" class="fc" type="text" value="${esc(f.afId||'')}"></div>
+    <div class="fg"><label class="fl">Property Address <span class="req">*</span></label><input id="f_prop" class="fc" type="text" value="${esc(f.property||'')}" placeholder="123 Main St, City, TX 77000"></div></div>
+    <div class="fg"><label class="fl">Description</label><input id="f_desc" class="fc" type="text" value="${esc(f.desc||'')}" placeholder="Work description..."></div>
+    <div class="fg2">
+      <div class="fg"><label class="fl">WO Type</label><select id="f_type" class="fc">${selOpts(WO_TYPES,f.type||'Resident')}</select></div>
+      <div class="fg"><label class="fl">Issue</label><input id="f_issue" class="fc" type="text" value="${esc(f.issue||'')}" placeholder="Air Conditioner, Lighting..."></div>
+    </div>
+    <div class="fg"><label class="fl">Rating &#9998;</label><select id="f_rating" class="fc">${selOpts(RATINGS,f.rating||'Light')}</select></div>
+    <hr class="fhr">
+    <div class="fg2">
+      <div class="fg"><label class="fl">Created (date)</label><input id="f_cat" class="fc" type="date" value="${esc(f.createdAt||'')}"></div>
+      <div class="fg"><label class="fl">Work Done On (date)</label><input id="f_coat" class="fc" type="date" value="${esc(f.completedAt||'')}"></div>
+    </div>
+    <hr class="fhr">
+    <div class="fg2">
+      <div class="fg">
+        <label class="fl">Vendor / Worker</label>
+        <select id="f_assignedTo" class="fc" onchange="onAssTo()">${workerOpts(f.assignedTo||'')}</select>
+        <div id="f_wHint">${wm?`<div class="fnote fn-ok">&#10003; ${esc(wm.type)}</div>`:f.assignedTo?`<div class="fnote fn-w">&#9888; Not in registry</div>`:''}</div>
+      </div>
+      <div class="fg">
+        <label class="fl">Worker Type</label>
+        <div id="f_wDisp" style="padding:7px 10px;background:var(--s2);border:1px solid var(--bdr);border-radius:5px;min-height:36px">
+          ${f.wType?wchip(f.wType):'<span style="font-size:12px;color:var(--dim)">Auto from registry</span>'}
+        </div>
+        <input type="hidden" id="f_wType" value="${esc(f.wType||'')}">
+      </div>
+    </div>
+    <div class="fg2">
+      <div class="fg"><label class="fl">Cost ($)</label><input id="f_cost" class="fc" type="number" value="${f.cost!=null&&f.cost>0?f.cost:''}" placeholder="0.00" min="0" step="0.01"></div>
+      <div class="fg"><label class="fl">Est. Hours (@ $20/h)</label><input id="f_estH" class="fc" type="number" value="${f.estH!=null?f.estH:''}" placeholder="e.g. 8" min="0" step="0.5"><div class="fhint">1 day = 8h = $160 benchmark</div></div>
+    </div>
+    <div class="fg"><label class="fl">Notes</label><textarea id="f_notes" class="fc">${esc(f.notes||'')}</textarea></div>
+    <div class="mftr">
+      <button class="btn bg" onclick="closeMod()">Cancel</button>
+      <button class="btn bp" onclick="saveOForm('${esc(f.id||'')}')">${f.id?'Save Changes':'Add Work Order'}</button>
+    </div>`;
+}
+function onAssTo(){
+  const name=document.getElementById('f_assignedTo').value;
+  const w=lookupW(name);
+  const ti=document.getElementById('f_wType');
+  const td=document.getElementById('f_wDisp');
+  const th=document.getElementById('f_wHint');
+  if(w){ti.value=w.type;td.innerHTML=wchip(w.type);th.innerHTML=`<div class="fnote fn-ok">&#10003; ${esc(w.type)}</div>`}
+  else if(name){ti.value='Unknown';td.innerHTML='<span style="font-size:12px;color:var(--muted)">Unknown</span>';th.innerHTML='<div class="fnote fn-w">&#9888; Not in registry</div>'}
+  else{ti.value='';td.innerHTML='<span style="font-size:12px;color:var(--dim)">Auto from registry</span>';th.innerHTML=''}
+}
+function openAddO(){showMod('Add Work Order',oForm(null))}
+function openEditO(id){const o=S.orders.find(x=>x.id===id);if(o)showMod('Edit Work Order',oForm(o))}
+function saveOForm(eid){
+  const prop=document.getElementById('f_prop').value.trim();
+  if(!prop){alert('Property address is required.');return}
+  const aTo=document.getElementById('f_assignedTo').value;
+  const wt=document.getElementById('f_wType').value||(lookupW(aTo)?lookupW(aTo).type:'Unknown');
+  const cv=document.getElementById('f_cost').value;
+  const ev=document.getElementById('f_estH').value;
+  const wo={id:eid||uid(),afId:document.getElementById('f_afId').value.trim(),property:prop,
+    desc:document.getElementById('f_desc').value.trim(),type:document.getElementById('f_type').value,
+    issue:document.getElementById('f_issue').value.trim(),rating:document.getElementById('f_rating').value,
+    createdAt:document.getElementById('f_cat').value||null,completedAt:document.getElementById('f_coat').value||null,
+    assignedTo:aTo,wType:wt,cost:cv!==''?parseFloat(cv):null,estH:ev!==''?parseFloat(ev):null,
+    notes:document.getElementById('f_notes').value.trim()};
+  if(eid)S.orders=S.orders.map(o=>o.id===eid?wo:o);else S.orders.push(wo);
+  save();closeMod();render();
+}
+function delO(id){if(!confirm('Delete this work order?'))return;S.orders=S.orders.filter(o=>o.id!==id);save();render()}
+
+/* ── WORKER FORM ── */
+function wForm(w){
+  const f=w||{};
+  return `
+    <div class="fg"><label class="fl">Full Name / Company <span class="req">*</span></label>
+      <input id="fw_name" class="fc" type="text" value="${esc(f.name||'')}" placeholder="Must match Vendor name in AppFolio exactly">
+      <div class="fnote fn-w" style="margin-top:5px">&#9888; Name must exactly match the Vendor field in AppFolio for auto-classification on import.</div>
+    </div>
+    <div class="fg2">
+      <div class="fg"><label class="fl">Type <span class="req">*</span></label><select id="fw_type" class="fc">${selOpts(WTYPES,f.type||'In-House')}</select></div>
+      <div class="fg"><label class="fl">Daily Rate ($)</label><input id="fw_rate" class="fc" type="number" value="${f.rate!=null?f.rate:160}" min="0"></div>
+    </div>
+    <div class="fg"><label class="fl">Notes</label><textarea id="fw_notes" class="fc" rows="2">${esc(f.notes||'')}</textarea></div>
+    <div class="mftr">
+      <button class="btn bg" onclick="closeMod()">Cancel</button>
+      <button class="btn bp" onclick="saveWForm('${esc(f.id||'')}')">${f.id?'Save':'Add Worker'}</button>
+    </div>`;
+}
+function openAddW(){showMod('Add Worker',wForm(null))}
+function openEditW(id){const w=S.workers.find(x=>x.id===id);if(w)showMod('Edit Worker',wForm(w))}
+function saveWForm(eid){
+  const name=document.getElementById('fw_name').value.trim();
+  if(!name){alert('Name is required.');return}
+  const w={id:eid||uid(),name,type:document.getElementById('fw_type').value,rate:parseFloat(document.getElementById('fw_rate').value)||0,notes:document.getElementById('fw_notes').value.trim()};
+  if(eid)S.workers=S.workers.map(x=>x.id===eid?w:x);else S.workers.push(w);
+  save();closeMod();render();
+}
+function delW(id){if(!confirm('Remove worker?'))return;S.workers=S.workers.filter(w=>w.id!==id);save();render()}
+
+/* ── INLINE EDIT: EST HOURS ── */
+function startEH(id){
+  S.editH=id;const o=S.orders.find(x=>x.id===id);
+  const cell=document.getElementById('ehc-'+id);if(!cell||!o)return;
+  const v=o.estH!=null?o.estH:'';
+  cell.innerHTML=`<div class="ie-wrap"><input id="ehi-${esc(id)}" class="ie-inp ie-inp-sm" type="number" value="${v}" min="0" step="0.5" onkeydown="ehKey(event,'${esc(id)}')" onblur="saveEH('${esc(id)}')" autocomplete="off"><button class="ie-ok" onmousedown="event.preventDefault();saveEH('${esc(id)}')">&#10003;</button></div>`;
+  const inp=document.getElementById('ehi-'+id);if(inp){inp.focus();inp.select()}
+}
+function ehKey(e,id){if(e.key==='Enter'){e.preventDefault();saveEH(id)}if(e.key==='Escape'){S.editH=null;render()}}
+function saveEH(id){
+  if(S.editH!==id)return;
+  const inp=document.getElementById('ehi-'+id);if(!inp)return;
+  const val=inp.value!==''?parseFloat(inp.value):null;
+  S.orders=S.orders.map(o=>o.id===id?Object.assign({},o,{estH:val}):o);
+  S.editH=null;save();render();
+}
+
+/* ── INLINE EDIT: RATING ── */
+function startR(id){
+  S.editR=id;
+  const cell=document.getElementById('rc-'+id);
+  const o=S.orders.find(x=>x.id===id);
+  if(!cell||!o)return;
+  cell.innerHTML=`<select id="rs-${esc(id)}" class="ie-rat" onchange="saveR('${esc(id)}')" onblur="cancelR()">
+    ${RATINGS.map(r=>`<option value="${esc(r)}"${o.rating===r?' selected':''}>${esc(r)}</option>`).join('')}
+  </select>`;
+  const sel=document.getElementById('rs-'+id);if(sel)sel.focus();
+}
+function saveR(id){
+  const sel=document.getElementById('rs-'+id);if(!sel)return;
+  S.orders=S.orders.map(o=>o.id===id?Object.assign({},o,{rating:sel.value}):o);
+  S.editR=null;save();render();
+}
+function cancelR(){setTimeout(()=>{if(S.editR){S.editR=null;render()}},150)}
+
+/* ── EXCEL IMPORT ── */
+function handleFile(event){const f=event.target.files[0];if(f)parseFile(f)}
+function handleDrop(event){const f=event.dataTransfer.files[0];if(f)parseFile(f)}
+
+function parseFile(file){
+  if(!window.XLSX){S.imp={file:null,preview:null,err:'SheetJS library not loaded. Check your internet connection.',done:null};render();return}
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+      const preview=parseAppFolio(rows);
+      S.imp={file,preview,err:null,done:null};
+    }catch(err){
+      S.imp={file:null,preview:null,err:err.message,done:null};
+    }
+    render();
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseProperty(str){
+  if(!str)return '';
+  const parts=String(str).split(' - ');
+  const addr=parts[parts.length-1].trim();
+  return addr.replace(/,,/g,',').replace(/\s+,/g,',').trim();
+}
+
+function parseAppFolio(rows){
+  // Find header row
+  let hIdx=-1;
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i];
+    if(r&&r[0]==='Property'&&r[4]==='Work Order Number'){hIdx=i;break}
+  }
+  if(hIdx<0)throw new Error('Could not find AppFolio header row. Make sure this is a Work Order export from AppFolio.');
+
+  // Column indices from known AppFolio format
+  const H=rows[hIdx];
+  function ci(name){return H.indexOf(name)}
+  const C={
+    prop:ci('Property'),woType:ci('Work Order Type'),woNum:ci('Work Order Number'),
+    desc:ci('Job Description'),vendor:ci('Vendor'),
+    createdAt:ci('Created At'),workDoneOn:ci('Work Done On'),
+    amount:ci('Amount'),issue:ci('Work Order Issue')
+  };
+
+  const result=[];
+  for(let i=hIdx+1;i<rows.length;i++){
+    const r=rows[i];
+    if(!r||!r[C.woNum])continue; // skip property header rows and summary rows
+    const woNum=String(r[C.woNum]).trim();
+    if(!woNum||woNum==='0')continue;
+    const createdAt=excelToDate(r[C.createdAt]);
+    const completedAt=excelToDate(r[C.workDoneOn]);
+    const assignedTo=String(r[C.vendor]||'').trim();
+    const wRec=lookupW(assignedTo);
+    const wo={
+      id:uid(),afId:woNum,
+      property:parseProperty(r[C.prop]),
+      desc:String(r[C.desc]||'').trim(),
+      type:String(r[C.woType]||'Resident').trim(),
+      issue:String(r[C.issue]||'').trim(),
+      rating:'Light',
+      createdAt,completedAt,
+      assignedTo,
+      wType:wRec?wRec.type:'Unknown',
+      cost:parseFloat(r[C.amount])||0,
+      estH:null,notes:'',
+      week:isoWeek(completedAt||createdAt),
+      dup:!!S.orders.find(o=>o.afId===woNum),
+      newW:!wRec&&!!assignedTo
+    };
+    result.push(wo);
+  }
+  if(!result.length)throw new Error('No valid work orders found in the file. Make sure the file contains completed work orders.');
+  return result;
+}
+
+function confirmImport(){
+  const toImport=S.imp.preview.filter(r=>!r.dup);
+  const newVendors=[...new Set(toImport.filter(r=>r.newW).map(r=>r.assignedTo).filter(Boolean))];
+  // Add new vendors to worker registry
+  newVendors.forEach(name=>{
+    if(!lookupW(name))S.workers.push({id:uid(),name,type:'Contractor',rate:0,notes:'Auto-added from AppFolio import'});
+  });
+  // Now re-classify work types after adding workers
+  const cleaned=toImport.map(r=>{
+    const{dup,newW,week,...o}=r;
+    const wRec=lookupW(r.assignedTo);
+    return Object.assign({},o,{wType:wRec?wRec.type:'Contractor'});
+  });
+  cleaned.forEach(o=>S.orders.push(o));
+  const pendH=cleaned.filter(o=>o.estH==null).length;
+  S.imp.done={added:cleaned.length,skipped:S.imp.preview.filter(r=>r.dup).length,newW:newVendors.length,pendH};
+  S.imp.preview=null;
+  save();render();
+}
+
+/* ── MAIN RENDER ── */
+function render(){
+  document.getElementById('hdr').innerHTML=rHdr();
+  let html='';
+  if(S.tab==='dashboard')html=rDash();
+  else if(S.tab==='orders')html=rOrders();
+  else if(S.tab==='workers')html=rWorkers();
+  else if(S.tab==='import')html=rImport();
+  document.getElementById('main').innerHTML=html;
+  if(S.editH){const inp=document.getElementById('ehi-'+S.editH);if(inp){inp.focus();inp.select()}}
+  if(S.editR){const sel=document.getElementById('rs-'+S.editR);if(sel)sel.focus()}
+}
+
+/* ── INIT ── */
+(async()=>{
+  await loadData();
+  S.week=currentWeek();
+  render();
+})();
+</script>
+</body>
+</html>
